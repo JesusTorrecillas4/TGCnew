@@ -1,21 +1,6 @@
 
+/* Root es el contenedor principal donde React muestra la web */
 #root {
-  width: 100%;
-  min-height: 100vh;
-}
-
-nav {
-  background-color: #242438;
-  padding: 20px;
-  text-align: center;
-}
-
-nav a {
-  color: white;
-  text-decoration: none;
-  margin: 0 15px;
-}
-
-nav a:hover {
-  color: #b6a0ff;
+  width: 100%;        /* Ocupa todo el ancho */
+  min-height: 100vh;  /* Ocupa como mínimo toda la altura */
 }
