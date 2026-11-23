@@ -1,50 +1,67 @@
+import { useState } from 'react';
+import { Link, Outlet, useNavigate } from 'react-router-dom';
 
-// Importamos Link para navegar y Outlet para mostrar las páginas
-import { Link, Outlet } from 'react-router-dom';
-
-// Importamos los estilos de App
 import './App.css';
 
+// Al abrir la web, miramos si ya había una sesión guardada en el navegador
+function leerUsuarioGuardado() {
+  try {
+    const guardado = localStorage.getItem('user');
+    return guardado ? JSON.parse(guardado) : null;
+  } catch {
+    return null;
+  }
+}
+
 function App() {
+  // user = usuario con sesión iniciada (null si no hay sesión)
+  const [user, setUser] = useState(leerUsuarioGuardado);
+  const navigate = useNavigate();
+
+  // Cerrar sesión: borramos lo guardado, vaciamos el usuario y volvemos al inicio
+  const cerrarSesion = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    setUser(null);
+    navigate('/');
+  };
+
   return (
     <div>
-
-      {/* Menú de navegación diseñado con Bootstrap */}
+      {/* Menú de navegación con Bootstrap */}
       <nav className="navbar navbar-expand bg-dark" data-bs-theme="dark">
-
-        {/* Container centra el contenido */}
         <div className="container">
 
-          {/* Nombre de la tienda que lleva a Inicio */}
-          <Link className="navbar-brand" to="/">
-            TCGnew
+          <Link className="navbar-brand fw-bold" to="/">
+            TCG<span className="text-info">new</span>
           </Link>
 
-          {/* Enlaces para cambiar entre páginas */}
-          <div className="navbar-nav">
+          <div className="navbar-nav ms-auto align-items-center">
+            <Link className="nav-link" to="/">Inicio</Link>
 
-            <Link className="nav-link" to="/">
-              Inicio
-            </Link>
-
-            <Link className="nav-link" to="/login">
-              Login
-            </Link>
-
-            <Link className="nav-link" to="/register">
-              Registro
-            </Link>
-
+            {/* Si hay sesión mostramos el nombre y "Salir"; si no, Login y Registro */}
+            {user ? (
+              <>
+                <span className="navbar-text mx-2">Hola, {user.name}</span>
+                <button className="btn btn-outline-light btn-sm" onClick={cerrarSesion}>
+                  Salir
+                </button>
+              </>
+            ) : (
+              <>
+                <Link className="nav-link" to="/login">Login</Link>
+                <Link className="btn btn-info btn-sm ms-2" to="/register">Registro</Link>
+              </>
+            )}
           </div>
         </div>
       </nav>
 
-      {/* Muestra Home, Login o Register según la URL */}
-      <Outlet />
-
+      {/* Outlet muestra la página de la URL actual.
+          context pasa user y setUser a esas páginas (Login lo necesita para guardar la sesión) */}
+      <Outlet context={{ user, setUser }} />
     </div>
   );
 }
 
-// Permite importar App desde main.jsx
 export default App;

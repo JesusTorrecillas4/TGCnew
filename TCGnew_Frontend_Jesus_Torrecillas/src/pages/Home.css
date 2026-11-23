@@ -1,64 +1,84 @@
+/* Estilos de la página principal.
+   Todos los valores salen de los tokens de index.css */
 
-.home {
-  padding: 30px;
-  text-align: center;
+/* ---------- HERO: cabecera con degradado azul ---------- */
+.hero {
+  padding: var(--space-8) 0 var(--space-9);
+  background: var(--gradient-hero);
+  color: var(--color-text-light);
 }
 
-.home h1 {
-  font-size: 36px;
-  margin-bottom: 10px;
+.hero-badge {
+  background-color: var(--color-overlay);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+  font-weight: var(--font-weight-medium);
 }
 
-.home h2 {
-  margin-top: 40px;
-  margin-bottom: 25px;
+/* ---------- BENEFICIOS: el margen negativo las sube sobre el hero ---------- */
+.beneficios {
+  margin-top: calc(var(--space-7) * -1);
+  position: relative;
 }
 
-.cartas-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 25px;
-  max-width: 1000px;
-  margin: 0 auto;
+.beneficio {
+  border: 0;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
 }
 
-.carta {
-  background-color: #242438;
-  padding: 20px;
-  border-radius: 12px;
-  text-align: center;
+.beneficio-icono {
+  font-size: var(--font-size-xl);
+  margin-bottom: var(--space-2);
 }
 
-.carta img {
-  width: 100%;
-  max-width: 240px;
-  border-radius: 8px;
+/* ---------- TARJETAS DE CARTAS ---------- */
+.carta-card {
+  border: 0;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  transition: transform var(--transition-base), box-shadow var(--transition-base);
 }
 
-.carta h3 {
-  margin: 15px 0 5px;
+.carta-card:hover {
+  transform: translateY(var(--lift-hover));
+  box-shadow: var(--shadow-md) !important;
 }
 
-.carta p {
-  color: #bbbbcc;
+.precio {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-primary-600);
 }
 
-.carta strong {
-  display: block;
-  font-size: 22px;
-  margin: 15px 0;
-  color: #b6a0ff;
+/* ---------- ETIQUETAS DE RAREZA (todas en tonos azules) ---------- */
+.rareza {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+  background-color: var(--color-primary-50);   /* rareza por defecto */
+  color: var(--color-text-muted);
 }
 
-.carta button {
-  background-color: #7353d8;
-  color: white;
-  border: none;
-  padding: 12px 20px;
-  border-radius: 8px;
-  cursor: pointer;
+.rareza-legendaria {
+  background-color: var(--color-primary-800);  /* la más oscura = la más valiosa */
+  color: var(--color-text-light);
 }
 
-.carta button:hover {
-  background-color: #9275f0;
+.rareza-epica {
+  background-color: var(--color-primary-300);
+  color: var(--color-primary-900);
+}
+
+.rareza-rara {
+  background-color: var(--color-primary-100);
+  color: var(--color-primary-700);
+}
+
+/* ---------- PIE ---------- */
+.footer {
+  background-color: var(--color-primary-900);
+  color: var(--color-text-faded);
 }

@@ -1,0 +1,24 @@
+/* Fondo y tarjeta compartidos por Login y Register.
+   Todos los valores salen de los tokens de index.css */
+
+.auth-wrapper {
+  min-height: calc(100vh - var(--navbar-height)); /* pantalla completa menos el navbar */
+  display: flex;                                  /* centra la tarjeta */
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5) var(--space-4);
+  background: var(--gradient-hero);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: var(--auth-card-width);
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.auth-title {
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
