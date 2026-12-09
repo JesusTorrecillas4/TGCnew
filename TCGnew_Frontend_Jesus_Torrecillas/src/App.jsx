@@ -1,9 +1,21 @@
+
 import { useState } from 'react';
-import { Link, Outlet, useNavigate } from 'react-router-dom';
+import {
+  Link,
+  Outlet,
+  useNavigate,
+  Routes,
+  Route
+} from 'react-router-dom';
+
+// Importamos las páginas
+import Home from './pages/Home.jsx';
+import Login from './pages/Login.jsx';
+import Register from './pages/Register.jsx';
 
 import './App.css';
 
-// Al abrir la web, miramos si ya había una sesión guardada en el navegador
+// Comprobamos si existe un usuario guardado
 function leerUsuarioGuardado() {
   try {
     const guardado = localStorage.getItem('user');
@@ -13,12 +25,15 @@ function leerUsuarioGuardado() {
   }
 }
 
-function App() {
-  // user = usuario con sesión iniciada (null si no hay sesión)
+// Estructura común de las páginas
+function Layout() {
+
+  // Guardamos el usuario que ha iniciado sesión
   const [user, setUser] = useState(leerUsuarioGuardado);
+
   const navigate = useNavigate();
 
-  // Cerrar sesión: borramos lo guardado, vaciamos el usuario y volvemos al inicio
+  // Cerramos la sesión del usuario
   const cerrarSesion = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
@@ -28,39 +43,106 @@ function App() {
 
   return (
     <div>
-      {/* Menú de navegación con Bootstrap */}
-      <nav className="navbar navbar-expand bg-dark" data-bs-theme="dark">
-        <div className="container">
 
-          <Link className="navbar-brand fw-bold" to="/">
-            TCG<span className="text-info">new</span>
+      {/* Menú de navegación personalizado */}
+      <nav className="tcg-navbar">
+        <div className="container tcg-navbar-content">
+
+          {/* Logotipo que permite volver al inicio */}
+          <Link className="tcg-logo" to="/">
+
+            <div className="tcg-logo-icon">
+              🃏
+            </div>
+
+            <div className="tcg-logo-text">
+              <div className="tcg-brand">
+                TCG<span>new</span>
+              </div>
+
+              <small>TRADING CARD STORE</small>
+            </div>
+
           </Link>
 
-          <div className="navbar-nav ms-auto align-items-center">
-            <Link className="nav-link" to="/">Inicio</Link>
+          {/* Opciones de usuario */}
+          <div className="tcg-nav-actions">
 
-            {/* Si hay sesión mostramos el nombre y "Salir"; si no, Login y Registro */}
             {user ? (
+
               <>
-                <span className="navbar-text mx-2">Hola, {user.name}</span>
-                <button className="btn btn-outline-light btn-sm" onClick={cerrarSesion}>
-                  Salir
+                {/* Mostramos el usuario conectado */}
+                <div className="tcg-user">
+
+                  <div className="tcg-avatar">
+                    {user.name?.charAt(0).toUpperCase() || 'U'}
+                  </div>
+
+                  <div className="tcg-user-info">
+                    <small>Mi cuenta</small>
+                    <strong>{user.name}</strong>
+                  </div>
+
+                </div>
+
+                {/* Botón para cerrar sesión */}
+                <button
+                  className="tcg-btn-logout"
+                  onClick={cerrarSesion}
+                >
+                  Cerrar sesión
                 </button>
               </>
+
             ) : (
+
               <>
-                <Link className="nav-link" to="/login">Login</Link>
-                <Link className="btn btn-info btn-sm ms-2" to="/register">Registro</Link>
+                {/* Enlace al inicio de sesión */}
+                <Link
+                  className="tcg-btn-login"
+                  to="/login"
+                >
+                  Iniciar sesión
+                </Link>
+
+                {/* Enlace al registro */}
+                <Link
+                  className="tcg-btn-register"
+                  to="/register"
+                >
+                  Crear cuenta
+                </Link>
               </>
+
             )}
+
           </div>
         </div>
       </nav>
 
-      {/* Outlet muestra la página de la URL actual.
-          context pasa user y setUser a esas páginas (Login lo necesita para guardar la sesión) */}
+      {/* Mostramos la página correspondiente */}
       <Outlet context={{ user, setUser }} />
+
     </div>
+  );
+}
+
+// Configuramos las rutas de la aplicación
+function App() {
+  return (
+    <Routes>
+
+      <Route path="/" element={<Layout />}>
+
+        <Route index element={<Home />} />
+
+        <Route path="login" element={<Login />} />
+
+        <Route path="register" element={<Register />} />
+
+      </Route>
+
+    </Routes>
   );
 }
 

@@ -1,6 +1,196 @@
 
-/* Root es el contenedor principal donde React muestra la web */
-#root {
-  width: 100%;        /* Ocupa todo el ancho */
-  min-height: 100vh;  /* Ocupa como mínimo toda la altura */
+/* ============================= */
+/* BARRA DE NAVEGACIÓN           */
+/* ============================= */
+
+.tcg-navbar {
+  background: #111827;
+  border-bottom: 2px solid #2563eb;
+  padding: 18px 0;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+}
+
+.tcg-navbar-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+
+
+/* ============================= */
+/* LOGOTIPO                      */
+/* ============================= */
+
+.tcg-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+}
+
+.tcg-logo-icon {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 48px;
+  height: 48px;
+  background: #2563eb;
+  border-radius: 12px;
+  font-size: 25px;
+  transition: transform 0.2s ease;
+}
+
+.tcg-logo:hover .tcg-logo-icon {
+  transform: rotate(-8deg);
+}
+
+.tcg-brand {
+  color: #ffffff;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -1px;
+}
+
+.tcg-brand span {
+  color: #38bdf8;
+}
+
+.tcg-logo-text small {
+  color: #94a3b8;
+  font-size: 9px;
+  letter-spacing: 1.5px;
+}
+
+
+/* ============================= */
+/* BOTONES DE NAVEGACIÓN         */
+/* ============================= */
+
+.tcg-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.tcg-btn-login,
+.tcg-btn-register,
+.tcg-btn-logout {
+  padding: 10px 18px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.tcg-btn-login {
+  color: #cbd5e1;
+  border: 1px solid #334155;
+}
+
+.tcg-btn-login:hover {
+  color: white;
+  background: #1e293b;
+  border-color: #64748b;
+}
+
+.tcg-btn-register {
+  color: white;
+  background: #2563eb;
+  border: 1px solid #2563eb;
+}
+
+.tcg-btn-register:hover {
+  color: white;
+  background: #1d4ed8;
+  transform: translateY(-2px);
+}
+
+.tcg-btn-logout {
+  color: #fca5a5;
+  background: transparent;
+  border: 1px solid #7f1d1d;
+  cursor: pointer;
+}
+
+.tcg-btn-logout:hover {
+  color: white;
+  background: #dc2626;
+  border-color: #dc2626;
+}
+
+
+/* ============================= */
+/* USUARIO CONECTADO             */
+/* ============================= */
+
+.tcg-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tcg-avatar {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #1e40af;
+  color: white;
+  font-weight: bold;
+  border-radius: 50%;
+}
+
+.tcg-user-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.tcg-user-info small {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.tcg-user-info strong {
+  color: white;
+  font-size: 14px;
+}
+
+
+/* ============================= */
+/* DISEÑO RESPONSIVE             */
+/* ============================= */
+
+@media (max-width: 576px) {
+
+  .tcg-navbar {
+    padding: 12px 0;
+  }
+
+  .tcg-navbar-content {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 15px;
+  }
+
+  .tcg-nav-actions {
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .tcg-brand {
+    font-size: 24px;
+  }
+
+  .tcg-btn-login,
+  .tcg-btn-register,
+  .tcg-btn-logout {
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+
 }

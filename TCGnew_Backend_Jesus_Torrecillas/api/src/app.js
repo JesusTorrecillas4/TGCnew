@@ -1,31 +1,45 @@
 const express = require('express');
+
+// Importamos las rutas existentes
 const cartaRoutes = require('./routes/cartaRoutes');
 const categoryRoutes = require('./routes/categoryRoutes');
 const userRoutes = require('./routes/userRoutes');
-const { notFound, errorHandler } = require('./middleware/errorHandler');
-
-const app = express();
 const authRoutes = require('./routes/authRoutes');
 
-app.use(express.json()); // entiende el body en JSON
+// NUEVO: importamos las rutas del carrito
+const carritoRoutes = require('./routes/carritoRoutes');
 
-app.get('/', (req, res) => res.send('API TCGnew arrancado')); // ruta de prueba
+// Importamos los manejadores de errores
+const {
+  notFound,
+  errorHandler
+} = require('./middleware/errorHandler');
 
-app.use('/api/products', cartaRoutes); // nombre que pide el enunciado (producto = carta)
-app.use('/api/cartas', cartaRoutes); // alias: tu ruta original sigue funcionando
+// Creamos la aplicación Express
+const app = express();
+
+// Permitimos recibir datos en formato JSON
+app.use(express.json());
+
+// Ruta de prueba
+app.get('/', (req, res) => {
+  res.send('API TCGnew arrancado');
+});
+
+// Rutas de la API
+app.use('/api/products', cartaRoutes);
+app.use('/api/cartas', cartaRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/auth', authRoutes);
-// RUTA TEMPORAL PARA PROVOCAR EL 500 (borrar después)
-//app.get('/api/error-test', () => {
- // throw new Error('Error de prueba');
-//});
 
-// IMPORTANTE: el orden importa. Primero las rutas, luego el 404 y al FINAL el manejador de errores.
+// NUEVO: activamos los endpoints del carrito
+app.use('/api/carrito', carritoRoutes);
+
+// Gestionamos las rutas inexistentes
 app.use(notFound);
+
+// Gestionamos los errores de la aplicación
 app.use(errorHandler);
 
-
-
 module.exports = app;
-

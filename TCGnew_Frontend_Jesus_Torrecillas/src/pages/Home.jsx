@@ -1,88 +1,91 @@
-
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 
-import { obtenerCartas } from '../api.js';
+// Importamos las funciones que conectan con el backend
+import {
+  obtenerCartas,
+  obtenerCarrito,
+  agregarAlCarrito,
+  eliminarDelCarrito
+} from '../api.js';
+
 import './Home.css';
 
-// Tarjetas informativas de la página principal
+
+// Beneficios de nuestra tienda
 const BENEFICIOS = [
   {
     icono: '🃏',
-    titulo: 'Cartas coleccionables',
-    texto: 'Cartas de diferentes animes, clasificadas por rareza.'
+    titulo: 'Colecciona',
+    texto: 'Descubre cartas de tus franquicias favoritas.'
   },
   {
-    icono: '💙',
-    titulo: 'Tu propia colección',
-    texto: 'Guarda las cartas que tienes y ponlas a la venta.'
+    icono: '🔄',
+    titulo: 'Intercambia',
+    texto: 'Construye y amplía tu propia colección.'
   },
   {
     icono: '🔒',
     titulo: 'Cuenta segura',
-    texto: 'Tus contraseñas se guardan mediante hash.'
-  },
+    texto: 'Protegemos los datos de tu cuenta.'
+  }
 ];
+
 
 // Convertimos la rareza en una clase CSS
 function claseRareza(rareza = '') {
+
   const limpia = rareza
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
 
   return `rareza rareza-${limpia || 'comun'}`;
+
 }
+
+
+// Identificamos el nombre de la franquicia
+function franquicia(carta) {
+  return carta.category?.name || carta.anime || '';
+}
+
 
 function Home() {
 
-  // Obtenemos el usuario que ha iniciado sesión
+  // Obtenemos el usuario conectado
   const { user } = useOutletContext();
 
-  // Guardamos las cartas recibidas del backend
+  // Estados del catálogo
   const [cartas, setCartas] = useState([]);
-
-  // Controlamos si las cartas están cargando
   const [cargando, setCargando] = useState(true);
-
-  // Controlamos si ocurre un error de conexión
   const [error, setError] = useState(false);
 
-
-  // ==========================================
-  // SESIÓN 11: FUNCIONES Y ESTADOS DEL CARRITO
-  // ==========================================
-
-  // Guardamos las cartas añadidas al carrito
+  // Estados del carrito
   const [carrito, setCarrito] = useState([]);
-
-  // Controlamos si el carrito está abierto o cerrado
   const [carritoAbierto, setCarritoAbierto] = useState(false);
+  const [errorCarrito, setErrorCarrito] = useState('');
+  const [cargandoCarrito, setCargandoCarrito] = useState(true);
+  const [procesando, setProcesando] = useState(false);
 
-  // Añadimos una carta conservando las anteriores
-  function agregarCarrito(carta) {
-    setCarrito(anterior => [...anterior, carta]);
-  }
+  // Identificamos la sesión actual
+  const token = user ? localStorage.getItem('token') : null;
 
-  // Eliminamos una carta mediante su posición en el array
-  function eliminarCarrito(index) {
-    setCarrito(anterior =>
-      anterior.filter((carta, i) => i !== index)
-    );
-  }
+  // Evitamos aplicar respuestas de una sesión anterior
+  const sesionActual = useRef(token);
 
 
   // ==========================================
-  // OBTENEMOS LAS CARTAS DEL BACKEND
+  // CARGAMOS LAS CARTAS DEL BACKEND
   // ==========================================
 
   useEffect(() => {
+
     let cancelado = false;
 
     obtenerCartas()
-      .then((res) => {
+      .then(res => {
 
-        // Guardamos las cartas reales de MongoDB
         if (!cancelado) {
           setCartas(res.data);
         }
@@ -90,7 +93,6 @@ function Home() {
       })
       .catch(() => {
 
-        // Indicamos si ocurre un error de conexión
         if (!cancelado) {
           setError(true);
         }
@@ -98,273 +100,659 @@ function Home() {
       })
       .finally(() => {
 
-        // Finalizamos la carga
         if (!cancelado) {
           setCargando(false);
         }
 
       });
 
-    // Ignoramos la respuesta si salimos de la página
     return () => {
       cancelado = true;
     };
+
   }, []);
 
+
+  // ==========================================
+  // CARGAMOS EL CARRITO DEL USUARIO
+  // ==========================================
+
+  useEffect(() => {
+
+    let cancelado = false;
+
+    sesionActual.current = token;
+
+    // Limpiamos los datos de la sesión anterior
+    setCarrito([]);
+    setErrorCarrito('');
+    setProcesando(false);
+
+    // Si no hay sesión, no consultamos el carrito
+    if (!token) {
+      setCargandoCarrito(false);
+      return;
+    }
+
+    setCargandoCarrito(true);
+
+    // Consultamos el carrito guardado en MongoDB
+    obtenerCarrito()
+      .then(res => {
+
+        if (!cancelado) {
+          setCarrito(res.data);
+        }
+
+      })
+      .catch(err => {
+
+        if (!cancelado) {
+          setErrorCarrito(err.message);
+        }
+
+      })
+      .finally(() => {
+
+        if (!cancelado) {
+          setCargandoCarrito(false);
+        }
+
+      });
+
+    return () => {
+      cancelado = true;
+    };
+
+  }, [token]);
+
+
+  // ==========================================
+  // AÑADIR CARTAS AL CARRITO
+  // ==========================================
+
+  async function agregarCarrito(carta) {
+
+    // Comprobamos que el usuario haya iniciado sesión
+    if (!token) {
+      setErrorCarrito('Debes iniciar sesión para añadir cartas');
+      setCarritoAbierto(true);
+      return;
+    }
+
+    // Evitamos realizar varias peticiones simultáneas
+    if (procesando || cargandoCarrito) return;
+
+    // Buscamos la cantidad que ya tenemos en el carrito
+    const existente = carrito.find(c => c._id === carta._id);
+
+    const cantidad = existente ? existente.cantidad : 0;
+
+    // Comprobamos que no superamos el stock
+    if (cantidad >= (carta.stock ?? 0)) {
+      setErrorCarrito('No hay más unidades disponibles');
+      return;
+    }
+
+    setProcesando(true);
+    setErrorCarrito('');
+
+    try {
+
+      // Enviamos la petición POST al backend
+      const res = await agregarAlCarrito(carta._id);
+
+      // Actualizamos el carrito con la respuesta de MongoDB
+      if (sesionActual.current === token) {
+        setCarrito(res.data);
+      }
+
+    } catch (err) {
+
+      if (sesionActual.current === token) {
+        setErrorCarrito(err.message);
+      }
+
+    } finally {
+
+      if (sesionActual.current === token) {
+        setProcesando(false);
+      }
+
+    }
+
+  }
+
+
+  // ==========================================
+  // ELIMINAR CARTAS DEL CARRITO
+  // ==========================================
+
+  async function eliminarCarrito(id) {
+
+    if (!token || procesando || cargandoCarrito) return;
+
+    setProcesando(true);
+    setErrorCarrito('');
+
+    try {
+
+      // Enviamos la petición DELETE al backend
+      const res = await eliminarDelCarrito(id);
+
+      // Actualizamos el carrito
+      if (sesionActual.current === token) {
+        setCarrito(res.data);
+      }
+
+    } catch (err) {
+
+      if (sesionActual.current === token) {
+        setErrorCarrito(err.message);
+      }
+
+    } finally {
+
+      if (sesionActual.current === token) {
+        setProcesando(false);
+      }
+
+    }
+
+  }
+
+
+  // Calculamos la cantidad total de cartas
+  const totalCartas = carrito.reduce(
+    (total, carta) => total + carta.cantidad,
+    0
+  );
+
+
+  // Calculamos el precio total del carrito
+  const totalPrecio = carrito.reduce(
+    (total, carta) =>
+      total + (carta.precio ?? 0) * carta.cantidad,
+    0
+  );
+
+  // Comprobamos si todas las cartas tienen precio
+  const preciosDisponibles = carrito.every(
+    carta => typeof carta.precio === 'number'
+  );
+
+
   return (
-    <main>
+
+    <main className="tcg-home">
 
       {/* CABECERA PRINCIPAL */}
-      <section className="hero text-center text-white">
-        <div className="container">
 
-          <span className="badge hero-badge mb-3">
-            Trading Card Game
-          </span>
+      <section className="hero">
 
-          <h1 className="display-4 fw-bold">
-            Bienvenido a TCGnew
-          </h1>
+        <div className="container hero-content">
 
-          <p className="lead mb-4">
-            Tu tienda de cartas coleccionables de anime.
-            Colecciona, intercambia y vende.
-          </p>
+          <div className="hero-text">
 
-          <div className="d-flex gap-2 justify-content-center flex-wrap">
+            <span className="hero-badge">
+              TU PRÓXIMA CARTA TE ESPERA
+            </span>
 
-            {/* Enlace a la sección de cartas */}
-            <a href="#cartas" className="btn btn-info btn-lg">
-              Ver cartas
-            </a>
+            <h1>
+              Colecciona
+              <span> sin límites.</span>
+            </h1>
 
-            {/* Mostramos el registro si no hay sesión */}
-            {!user && (
-              <Link
-                to="/register"
-                className="btn btn-outline-light btn-lg"
-              >
-                Crear cuenta
-              </Link>
-            )}
+            <p>
+              Descubre cartas de tus franquicias favoritas,
+              encuentra personajes únicos y construye
+              tu propia colección con TCGnew.
+            </p>
+
+            <div className="hero-buttons">
+
+              <a href="#cartas" className="home-btn-primary">
+                Explorar cartas →
+              </a>
+
+              {!user && (
+
+                <Link
+                  to="/register"
+                  className="home-btn-secondary"
+                >
+                  Crear cuenta
+                </Link>
+
+              )}
+
+            </div>
+
+            {/* Información del catálogo */}
+
+            <div className="hero-stats">
+
+              <div>
+                <strong>
+                  {cartas.filter(c => c.stock > 0).length}
+                </strong>
+                <small>Cartas disponibles</small>
+              </div>
+
+              <div>
+                <strong>TCG</strong>
+                <small>Trading Card Game</small>
+              </div>
+
+            </div>
 
           </div>
+
+
+          {/* Decoración de la cabecera */}
+
+          <div className="hero-visual" aria-hidden="true">
+
+            <div className="hero-glow"></div>
+
+            <div className="decorative-card decorative-card-left">
+              <span>TCG</span>
+              <div>✦</div>
+              <small>COLLECTION</small>
+            </div>
+
+            <div className="decorative-card decorative-card-right">
+              <span>TCG</span>
+              <div>♠</div>
+              <small>COLLECTION</small>
+            </div>
+
+            <div className="decorative-card decorative-card-main">
+              <span>TCGnew</span>
+              <div>✦</div>
+              <strong>LEGENDARY</strong>
+              <small>TRADING CARD GAME</small>
+            </div>
+
+          </div>
+
         </div>
+
       </section>
 
 
-      {/* TARJETAS DE BENEFICIOS */}
+      {/* BENEFICIOS */}
+
       <section className="container beneficios">
-        <div className="row g-4">
 
-          {BENEFICIOS.map((b) => (
-            <div className="col-12 col-md-4" key={b.titulo}>
+        <div className="beneficios-grid">
 
-              <div className="card beneficio h-100 text-center p-3">
+          {BENEFICIOS.map(b => (
 
-                <div className="beneficio-icono">
-                  {b.icono}
-                </div>
+            <div className="beneficio" key={b.titulo}>
 
-                <h2 className="h5">{b.titulo}</h2>
-
-                <p className="text-muted mb-0">
-                  {b.texto}
-                </p>
-
+              <div className="beneficio-icono">
+                {b.icono}
               </div>
+
+              <div>
+                <h2>{b.titulo}</h2>
+                <p>{b.texto}</p>
+              </div>
+
             </div>
+
           ))}
 
         </div>
+
       </section>
 
 
       {/* CATÁLOGO DE CARTAS */}
-      <section className="container py-5" id="cartas">
 
-        <h2 className="text-center fw-bold mb-1">
-          Cartas destacadas
-        </h2>
+      <section className="container catalogo" id="cartas">
 
-        <p className="text-center text-muted mb-4">
-          Descubre las últimas cartas de la tienda
-        </p>
+        <div className="catalogo-header">
+
+          <div>
+
+            <span className="section-label">
+              NUESTRA COLECCIÓN
+            </span>
+
+            <h2>Explora el catálogo</h2>
+
+            <p>Encuentra tus personajes favoritos.</p>
+
+          </div>
 
 
-        {/* SESIÓN 11: BOTÓN PARA ABRIR Y CERRAR EL CARRITO */}
-        <div className="text-end mb-4">
+          {/* Botón para abrir y cerrar el carrito */}
 
           <button
-            className="btn btn-primary"
+            className="carrito-toggle"
             onClick={() => setCarritoAbierto(anterior => !anterior)}
             aria-expanded={carritoAbierto}
           >
-            {/* Mostramos la cantidad de cartas añadidas */}
-            🛒 Carrito ({carrito.length})
 
-            {/* Cambiamos la flecha según el estado del carrito */}
-            {carritoAbierto ? ' ▲' : ' ▼'}
+            🛒 Carrito
+
+            <span className="carrito-contador">
+              {totalCartas}
+            </span>
+
+            {carritoAbierto ? '▲' : '▼'}
+
           </button>
 
         </div>
 
 
-        {/* SESIÓN 11: CARRITO DESPLEGABLE */}
+        {/* Mostramos los errores del carrito */}
+
+        {errorCarrito && (
+
+          <div className="alert alert-warning">
+            {errorCarrito}
+          </div>
+
+        )}
+
+
+        {/* CARRITO DESPLEGABLE */}
+
         {carritoAbierto && (
-          <div className="card shadow-sm p-3 mb-4">
 
-            <h3 className="h5 mb-3">
-              Carrito de compra
-            </h3>
+          <div className="carrito-panel">
 
-            {/* Comprobamos si el carrito está vacío */}
-            {carrito.length === 0 ? (
+            <div className="carrito-header">
 
-              <p className="text-muted mb-0">
-                El carrito está vacío
-              </p>
+              <h3>Tu carrito de compra</h3>
+
+              <span>{totalCartas} unidades</span>
+
+            </div>
+
+
+            {/* Si no hay usuario, pedimos iniciar sesión */}
+
+            {!user ? (
+
+              <div className="carrito-vacio">
+
+                <div>🔒</div>
+
+                <p>Inicia sesión para utilizar el carrito</p>
+
+                <Link
+                  to="/login"
+                  className="home-btn-primary"
+                >
+                  Iniciar sesión
+                </Link>
+
+              </div>
+
+            ) : cargandoCarrito ? (
+
+              <p>Cargando carrito...</p>
+
+            ) : carrito.length === 0 ? (
+
+              <div className="carrito-vacio">
+
+                <div>🛒</div>
+
+                <p>Tu carrito está vacío</p>
+
+                <small>
+                  Añade cartas para comenzar tu colección.
+                </small>
+
+              </div>
 
             ) : (
 
-              // Recorremos las cartas añadidas al carrito
-              carrito.map((carta, index) => (
-                <div
-                  className="d-flex justify-content-between align-items-center border-bottom py-2"
-                  key={index}
-                >
+              <>
 
-                  {/* Mostramos el nombre de la carta */}
-                  <span>{carta.nombre}</span>
+                {/* Recorremos las cartas guardadas en MongoDB */}
 
-                  <div className="d-flex align-items-center gap-3">
+                {carrito.map(carta => (
 
-                    {/* Mostramos el precio si existe */}
-                    <strong>
-                      {typeof carta.precio === 'number'
-                        ? `${carta.precio.toFixed(2)} €`
-                        : 'Precio próximamente'}
-                    </strong>
+                  <div className="carrito-item" key={carta._id}>
 
-                    {/* SESIÓN 11: BOTÓN PARA ELIMINAR CARTAS */}
-                    <button
-                      className="btn btn-danger btn-sm"
-                      onClick={() => eliminarCarrito(index)}
-                    >
-                      Eliminar
-                    </button>
+                    <div className="carrito-producto">
+
+                      <div className="carrito-producto-icono">
+                        🃏
+                      </div>
+
+                      <div>
+
+                        <strong>{carta.nombre}</strong>
+
+                        <small>{franquicia(carta)}</small>
+
+                      </div>
+
+                      {/* Mostramos las unidades agrupadas */}
+
+                      <span className="carrito-cantidad">
+                        ×{carta.cantidad}
+                      </span>
+
+                    </div>
+
+                    <div className="carrito-acciones">
+
+                      {/* Precio multiplicado por cantidad */}
+
+                      <span className="carrito-precio">
+
+                        {typeof carta.precio === 'number'
+                          ? `${(carta.precio * carta.cantidad).toFixed(2)} €`
+                          : 'Precio próximamente'}
+
+                      </span>
+
+                      {/* Eliminamos una unidad */}
+
+                      <button
+                        className="btn-eliminar"
+                        disabled={procesando}
+                        onClick={() => eliminarCarrito(carta._id)}
+                      >
+                        − Eliminar
+                      </button>
+
+                    </div>
 
                   </div>
 
+                ))}
+
+
+                {/* Mostramos el precio total */}
+
+                <div className="carrito-total">
+
+                  <strong>Total del carrito</strong>
+
+                  <strong>
+
+                    {preciosDisponibles
+                      ? `${totalPrecio.toFixed(2)} €`
+                      : 'Pendiente de precio'}
+
+                  </strong>
+
                 </div>
-              ))
+
+              </>
 
             )}
 
           </div>
+
         )}
 
 
-        {/* Mostramos un mensaje si falla la conexión */}
+        {/* Errores de conexión */}
+
         {error && (
-          <div className="alert alert-danger text-center">
+
+          <div className="alert alert-danger">
             No se ha podido conectar con el backend.
           </div>
+
         )}
 
-        {/* Mostramos un mensaje si no existen cartas */}
+
+        {/* Si no existen cartas */}
+
         {!cargando && !error && cartas.length === 0 && (
-          <p className="text-center text-muted">
+
+          <div className="catalogo-vacio">
             No hay cartas disponibles en la tienda.
-          </p>
+          </div>
+
         )}
 
 
-        {/* Mostramos una rueda mientras cargan las cartas */}
+        {/* Indicador de carga */}
+
         {cargando ? (
 
           <div className="text-center py-5">
-            <div className="spinner-border text-primary" role="status">
+
+            <div
+              className="spinner-border text-info"
+              role="status"
+            >
 
               <span className="visually-hidden">
                 Cargando...
               </span>
 
             </div>
+
           </div>
 
         ) : (
 
-          <div className="row g-4">
+          <div className="cartas-grid">
 
-            {/* Recorremos las cartas recibidas del backend */}
-            {cartas.map((carta) => {
+            {/* Recorremos las cartas reales de MongoDB */}
 
-              // Identificador de MongoDB
-              const id = carta._id;
+            {cartas.map(carta => {
 
-              // Imagen provisional si la carta no tiene imagen
-              const imagen =
-                carta.imagen ||
-                `https://placehold.co/300x400/1e40af/ffffff?text=${encodeURIComponent(carta.nombre)}`;
+              // Imagen alternativa si no existe una imagen real
+              const imagen = carta.imagen ||
+                `https://placehold.co/300x400/172554/ffffff?text=${encodeURIComponent(carta.nombre)}`;
+
+              // Obtenemos el stock de MongoDB
+              const stock = carta.stock ?? 0;
+
+              // Buscamos las unidades que tenemos en el carrito
+              const existente = carrito.find(
+                c => c._id === carta._id
+              );
+
+              const cantidadCarrito = existente
+                ? existente.cantidad
+                : 0;
+
+              // Comprobamos si podemos añadir más unidades
+              const limiteAlcanzado = cantidadCarrito >= stock;
 
               return (
-                <div className="col-12 col-sm-6 col-lg-4" key={id}>
 
-                  <div className="card carta-card h-100 shadow-sm">
+                <article className="carta-card" key={carta._id}>
 
-                    {/* Imagen de la carta */}
+                  <div className="carta-imagen">
+
                     <img
                       src={imagen}
-                      className="card-img-top"
                       alt={carta.nombre}
+                      loading="lazy"
                     />
 
-                    <div className="card-body d-flex flex-column">
+                    {/* Rareza de la carta */}
 
-                      <div className="d-flex justify-content-between align-items-start mb-2">
+                    <span className={claseRareza(carta.rareza)}>
+                      {carta.rareza}
+                    </span>
 
-                        {/* Nombre guardado en MongoDB */}
-                        <h3 className="h5 card-title mb-0">
-                          {carta.nombre}
-                        </h3>
-
-                        {/* Rareza guardada en MongoDB */}
-                        <span className={claseRareza(carta.rareza)}>
-                          {carta.rareza}
-                        </span>
-
-                      </div>
-
-                      {/* Anime guardado en MongoDB */}
-                      <p className="card-text text-muted mb-3">
-                        {carta.anime}
-                      </p>
-
-                      {/* Mostramos el precio con dos decimales */}
-                      <p className="precio mt-auto mb-3">
-                        {typeof carta.precio === 'number'
-                          ? `${carta.precio.toFixed(2)} €`
-                          : 'Precio próximamente'}
-                      </p>
-
-                      {/* Conservamos el botón original */}
-                      <button className="btn btn-primary w-100 mb-2">
-                        Ver carta
-                      </button>
-
-                      {/* SESIÓN 11: BOTÓN PARA AÑADIR CARTAS */}
-                      <button
-                        className="btn btn-outline-primary w-100"
-                        onClick={() => agregarCarrito(carta)}
-                      >
-                        Añadir al carrito
-                      </button>
-
-                    </div>
                   </div>
-                </div>
+
+                  <div className="carta-contenido">
+
+                    <span className="carta-anime">
+                      {franquicia(carta)}
+                    </span>
+
+                    <h3>{carta.nombre}</h3>
+
+                    <p className="carta-tipo">
+                      {carta.tipo}
+                    </p>
+
+                    <div className="carta-separador"></div>
+
+                    {/* Precio de la carta */}
+
+                    <p className="precio">
+
+                      {typeof carta.precio === 'number'
+                        ? `${carta.precio.toFixed(2)} €`
+                        : 'Precio próximamente'}
+
+                    </p>
+
+
+                    {/* Mostramos el stock disponible */}
+
+                    <p className={
+                      stock > 0
+                        ? 'stock-disponible'
+                        : 'stock-agotado'
+                    }>
+
+                      {stock > 0
+                        ? `● Stock: ${stock} unidades`
+                        : '● Agotado'}
+
+                    </p>
+
+
+                    {/* Botón para añadir al carrito */}
+
+                    <button
+                      className="btn-agregar"
+                      disabled={
+                        stock <= 0 ||
+                        limiteAlcanzado ||
+                        procesando ||
+                        cargandoCarrito
+                      }
+                      onClick={() => agregarCarrito(carta)}
+                    >
+
+                      {stock <= 0
+                        ? 'Agotado'
+                        : limiteAlcanzado
+                          ? 'Límite alcanzado'
+                          : '+ Añadir al carrito'}
+
+                    </button>
+
+                  </div>
+
+                </article>
+
               );
+
             })}
 
           </div>
@@ -375,12 +763,49 @@ function Home() {
 
 
       {/* PIE DE PÁGINA */}
-      <footer className="footer text-center text-white-50 py-4">
-        © 2026 TCGnew · Tu tienda de cartas coleccionables
+
+      <footer className="footer">
+
+        <div className="container footer-content">
+
+          <div>
+
+            <h2>TCG<span>new</span></h2>
+
+            <p>Tu universo de cartas coleccionables.</p>
+
+          </div>
+
+          <div className="footer-links">
+
+            <a href="#cartas">Catálogo</a>
+
+            {!user && (
+
+              <>
+
+                <Link to="/login">Iniciar sesión</Link>
+
+                <Link to="/register">Registro</Link>
+
+              </>
+
+            )}
+
+          </div>
+
+        </div>
+
+        <div className="container footer-bottom">
+          © 2026 TCGnew · Trading Card Store
+        </div>
+
       </footer>
 
     </main>
+
   );
+
 }
 
 export default Home;
